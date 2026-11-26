@@ -6,92 +6,62 @@ import Footer from './components/Footer.jsx'
 import Navbar from './components/Navbar.jsx'
 import ProductDetail from './components/ProductDetail.jsx'
 import ProductList from './components/ProductList.jsx'
+import ProtectedRoute from './components/ProtectedRoute.jsx'
 import AdminCrearProducto from './pages/AdminCrearProducto.jsx'
 import AdminEditarProducto from './pages/AdminEditarProducto.jsx'
 import AdminProductos from './pages/AdminProductos.jsx'
 import Home from './pages/Home.jsx'
+import Login from './pages/Login.jsx'
+import MisPedidos from './pages/MisPedidos.jsx'
 import NotFound from './pages/NotFound.jsx'
-
-const CART_KEY = 'hermanos-jota-carrito-v2'
-
-const loadCart = () => {
-  try {
-    const saved = JSON.parse(localStorage.getItem(CART_KEY))
-    return Array.isArray(saved) ? saved : []
-  } catch {
-    return []
-  }
-}
+import Perfil from './pages/Perfil.jsx'
+import Registro from './pages/Registro.jsx'
+import { useCart } from './context/CartContext.jsx'
 
 function App() {
-  const [cart, setCart] = useState(loadCart)
   const [cartOpen, setCartOpen] = useState(false)
-  const [toast, setToast] = useState(null)
   const { pathname } = useLocation()
-
-  useEffect(() => {
-    localStorage.setItem(CART_KEY, JSON.stringify(cart))
-  }, [cart])
+  const {
+    carrito,
+    cantidadProductos,
+    total,
+    agregarProducto,
+    cambiarCantidad,
+    eliminarProducto,
+    toast,
+    limpiarToast
+  } = useCart()
 
   // Al cambiar de ruta, volver arriba de la página
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
 
-  // El aviso del carrito se cierra solo a los 3,5 segundos
-  useEffect(() => {
-    if (!toast) return undefined
-    const timer = setTimeout(() => setToast(null), 3500)
-    return () => clearTimeout(timer)
-  }, [toast])
-
-  const addToCart = (product) => {
-    setCart((currentCart) => {
-      const existingItem = currentCart.find((item) => item._id === product._id)
-      if (existingItem) {
-        return currentCart.map((item) => (
-          item._id === product._id ? { ...item, cantidad: item.cantidad + 1 } : item
-        ))
-      }
-      return [...currentCart, { ...product, cantidad: 1 }]
-    })
-    setToast({ id: Date.now(), nombre: product.nombre })
-  }
-
-  const changeQuantity = (productId, delta) => {
-    setCart((currentCart) => currentCart
-      .map((item) => (item._id === productId ? { ...item, cantidad: item.cantidad + delta } : item))
-      .filter((item) => item.cantidad > 0))
-  }
-
-  const removeFromCart = (productId) => {
-    setCart((currentCart) => currentCart.filter((item) => item._id !== productId))
-  }
-
-  const cartCount = cart.reduce((total, item) => total + item.cantidad, 0)
-  const cartTotal = cart.reduce((total, item) => total + item.precio * item.cantidad, 0)
-
   return (
     <div className="app">
       <Navbar
-        cartCount={cartCount}
+        cartCount={cantidadProductos}
         onCartClick={() => {
-          setToast(null)
+          limpiarToast()
           setCartOpen((isOpen) => !isOpen)
         }}
         toast={toast}
         onViewCart={() => {
-          setToast(null)
+          limpiarToast()
           setCartOpen(true)
         }}
       />
 
       <main>
         <Routes>
-          <Route path="/" element={<Home onAddToCart={addToCart} />} />
-          <Route path="/productos" element={<ProductList onAddToCart={addToCart} />} />
-          <Route path="/productos/:id" element={<ProductDetail onAddToCart={addToCart} />} />
+          <Route path="/" element={<Home onAddToCart={agregarProducto} />} />
+          <Route path="/productos" element={<ProductList onAddToCart={agregarProducto} />} />
+          <Route path="/productos/:id" element={<ProductDetail onAddToCart={agregarProducto} />} />
           <Route path="/contacto" element={<ContactForm />} />
+          <Route path="/registro" element={<Registro />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/perfil" element={<ProtectedRoute><Perfil /></ProtectedRoute>} />
+          <Route path="/mis-pedidos" element={<ProtectedRoute><MisPedidos /></ProtectedRoute>} />
           <Route path="/admin" element={<AdminProductos />} />
           <Route path="/admin/crear-producto" element={<AdminCrearProducto />} />
           <Route path="/admin/editar-producto/:id" element={<AdminEditarProducto />} />
@@ -103,10 +73,10 @@ function App() {
       <Cart
         open={cartOpen}
         onClose={() => setCartOpen(false)}
-        carrito={cart}
-        onCambiarCantidad={changeQuantity}
-        onEliminar={removeFromCart}
-        total={cartTotal}
+        carrito={carrito}
+        onCambiarCantidad={cambiarCantidad}
+        onEliminar={eliminarProducto}
+        total={total}
       />
     </div>
   )

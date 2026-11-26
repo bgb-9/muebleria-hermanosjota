@@ -1,6 +1,21 @@
+import { Link, useLocation } from 'react-router-dom'
 import { currency } from '../utils/format.js'
+import { useAuth } from '../context/AuthContext.jsx'
+import { useCart } from '../context/CartContext.jsx'
 
 function Cart({ open, onClose, carrito, onCambiarCantidad, onEliminar, total }) {
+  const { autenticado } = useAuth()
+  const { finalizarCompra, procesandoCompra, errorCompra, ultimoPedido } = useCart()
+  const location = useLocation()
+
+  const handleFinalizar = async () => {
+    try {
+      await finalizarCompra()
+    } catch {
+      // El mensaje de error ya quedó guardado en CartContext y se muestra abajo.
+    }
+  }
+
   return (
     <aside className={`cart-sidebar ${open ? 'cart-sidebar--open' : ''}`} aria-label="Carrito de compras">
       <div className="cart-sidebar__header">
@@ -18,9 +33,8 @@ function Cart({ open, onClose, carrito, onCambiarCantidad, onEliminar, total }) 
                 <strong>{item.nombre}</strong>
                 <span>{currency.format(item.precio)} c/u</span>
               </div>
-              
+
               <div className="cart-item__row">
-                {/* Controles de cantidad compactos */}
                 <div className="cart-qty-group">
                   <button
                     type="button"
@@ -41,7 +55,6 @@ function Cart({ open, onClose, carrito, onCambiarCantidad, onEliminar, total }) 
                   </button>
                 </div>
 
-                {/* Botón eliminar con tamaño optimizado para que se vea completo */}
                 <button
                   type="button"
                   className="btn-eliminar"
@@ -59,6 +72,36 @@ function Cart({ open, onClose, carrito, onCambiarCantidad, onEliminar, total }) 
       <div className="cart-sidebar__total">
         <span>Total</span>
         <strong>{currency.format(total)}</strong>
+      </div>
+
+      <div className="cart-sidebar__checkout">
+        {errorCompra && <p className="alert alert--error" role="alert">{errorCompra}</p>}
+
+        {ultimoPedido && (
+          <p className="alert alert--success" role="status">
+            ¡Compra confirmada! <Link to="/mis-pedidos" onClick={onClose}>Ver mis pedidos</Link>
+          </p>
+        )}
+
+        {autenticado ? (
+          <button
+            type="button"
+            className="btn btn--primary btn--large cart-sidebar__buy"
+            onClick={handleFinalizar}
+            disabled={procesandoCompra || carrito.length === 0}
+          >
+            {procesandoCompra ? 'Procesando compra...' : 'Finalizar compra'}
+          </button>
+        ) : (
+          <Link
+            to="/login"
+            state={{ from: location }}
+            className="btn btn--primary btn--large cart-sidebar__buy"
+            onClick={onClose}
+          >
+            Ingresar para comprar
+          </Link>
+        )}
       </div>
     </aside>
   )

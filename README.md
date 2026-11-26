@@ -110,7 +110,8 @@ Para trabajar en local hay que correr el backend y el frontend a la vez, en dos 
 ## ☁️ Despliegue
 
 - **Backend en Render:** servicio web con *Root Directory* `backend`, comando de build `npm install` y de inicio `npm start`. Se carga la variable `MONGODB_URI` en el panel de Render. En MongoDB Atlas, el acceso de red permite conexiones desde cualquier IP (`0.0.0.0/0`) para que Render pueda conectarse.
-- **Frontend en Vercel:** proyecto con *Root Directory* `client` y preset Vite. Se carga la variable `VITE_API_URL` con la URL del backend. El archivo `client/vercel.json` redirige todas las rutas a `index.html`, para que recargar en una ruta como `/productos/:id` no devuelva 404.
+- **Frontend en Vercel:** proyecto con *Root Directory* `client` y preset Vite. Se carga la variable `VITE_API_URL` con la URL del backend. El archivo `client/vercel.json` redirige todas las rutas a `index.html`, para que recargar en una ruta como `/productos/:id` o `/mis-pedidos` no devuelva 404.
+- **URL pública del sitio:** https://muebleria-hermanosjota-olive.vercel.app/ — cada push a `main` dispara un nuevo despliegue. Si se cambia `VITE_API_URL` en Vercel hay que redesplegar para que el valor se incorpore al bundle.
 
 ## 🔌 API REST
 
@@ -124,6 +125,23 @@ Para trabajar en local hay que correr el backend y el frontend a la vez, en dos 
 
 **Modelo `Product`:** `nombre` (String, requerido), `descripcion` (String), `precio` (Number, requerido), `stock` (Number), `imageUrl` (String).
 
+### Contrato de autenticación y pedidos
+
+> El frontend ya consume estos endpoints. Son el contrato que debe completar la persona a cargo del backend; si se cambia una ruta o el nombre de un campo, hay que actualizar `client/src/api/api.js`.
+
+| Método | Ruta | Body | Respuesta esperada |
+|--------|------|------|--------------------|
+| POST | `/api/auth/registro` | `{ nombre, email, password }` | `201` con `{ token, usuario: { _id, nombre, email } }` |
+| POST | `/api/auth/login` | `{ email, password }` | `200` con `{ token, usuario: { _id, nombre, email } }` |
+| GET | `/api/auth/perfil` | — (requiere `Authorization`) | `200` con el usuario, o `{ usuario: {...} }` |
+| POST | `/api/pedidos` | `{ items: [{ producto, nombre, precio, cantidad }], total }` (requiere `Authorization`) | `201` con el pedido creado |
+| GET | `/api/pedidos/mis-pedidos` | — (requiere `Authorization`) | `200` con un array de pedidos o `{ pedidos: [...] }` |
+
+- Las rutas privadas envían el header `Authorization: Bearer <token>`; el token se guarda en `localStorage` bajo `hermanos-jota-token`.
+- El frontend acepta `token`, `accessToken` o `jwt` como nombre del campo del token, y `usuario`, `user` o `data.usuario` para el usuario.
+- Los errores se leen de `error`, `mensaje` o `message`. Un `401`/`403` al verificar el perfil cierra la sesión local.
+- El backend debe responder con CORS habilitado para el dominio de Vercel.
+
 ## 🧭 Rutas del Frontend
 
 | Ruta | Descripción |
@@ -132,6 +150,10 @@ Para trabajar en local hay que correr el backend y el frontend a la vez, en dos 
 | `/productos` | Catálogo con buscador |
 | `/productos/:id` | Detalle de un producto (usa `useParams`) |
 | `/contacto` | Formulario de contacto |
+| `/registro` | Alta de cuenta de usuario |
+| `/login` | Ingreso con correo y contraseña |
+| `/perfil` | Datos del usuario y cierre de sesión (**ruta protegida**) |
+| `/mis-pedidos` | Historial de compras del usuario (**ruta protegida**) |
 | `/admin` | Panel de administración: listado con acciones de edición y baja |
 | `/admin/crear-producto` | Alta de producto (formulario controlado con POST) |
 | `/admin/editar-producto/:id` | Edición de producto (mismo formulario, con datos precargados y PUT) |
@@ -153,6 +175,26 @@ Disponible en `http://localhost:3000/admin` (en producción, sobre la URL de Ver
 - **Baja:** el botón *Eliminar* abre un diálogo de confirmación; al aceptar hace `DELETE` y vuelve a pedir el listado, de modo que la tabla se refresca sin recargar la página.
 - **Estados:** el panel contempla carga, error (con opción de reintentar), listado vacío y avisos de éxito. Los estilos de formularios, tabla, etiquetas de stock, botones y diálogo siguen la paleta y tipografías del manual de marca.
 
+## 🔐 Autenticación, carrito y pedidos
+
+**Context API**
+- `AuthContext` mantiene el usuario logueado, guarda/recupera el JWT en `localStorage`, expone `login`, `registro` y `logout`, y verifica la sesión al recargar la página.
+- `CartContext` centraliza productos y cantidades, persiste el carrito en `localStorage`, calcula el total y expone `finalizarCompra()`, que envía el token Bearer, vacía el carrito al tener éxito y guarda el último pedido para mostrar la confirmación.
+
+**Interfaz**
+- `/registro` y `/login` son formularios controlados con validación y mensajes de error de la API. Después de autenticarse vuelven a la ruta que se intentó visitar (por defecto `/perfil`).
+- `ProtectedRoute` envuelve `/perfil` y `/mis-pedidos`: mientras verifica la sesión muestra un estado de carga y, si no hay sesión, redirige a `/login`.
+- El Header muestra *Ingresar* / *Registro* cuando no hay sesión, y el nombre del usuario, *Mis pedidos* y *Cerrar sesión* cuando sí la hay.
+- El carrito ofrece *Ingresar para comprar* si no hay sesión y *Finalizar compra* si la hay, con estados de procesamiento, error y confirmación.
+
+## ✅ Verificación de integración (tareas compartidas)
+
+- [ ] Registro y login contra el backend de producción.
+- [ ] Recarga de la página con sesión activa y cierre de sesión.
+- [ ] Acceso a `/perfil` y `/mis-pedidos` sin sesión (debe redirigir a `/login`) y con sesión.
+- [ ] Compra autenticada: pedido creado y carrito vaciado.
+- [ ] Corrección de errores de integración y revisión final del README y los links de despliegue.
+
 ## 🧩 Decisiones técnicas
 
 **Backend**
@@ -170,11 +212,12 @@ Disponible en `http://localhost:3000/admin` (en producción, sobre la URL de Ver
 
 - Ruteo con React Router: cada pantalla es una ruta, y el detalle de producto lee el `id` de la URL con `useParams` y lo pide a la API.
 - Todas las llamadas a la API pasan por un único módulo (`src/api/`), que toma la dirección de `VITE_API_URL`, de modo que el mismo código funciona en local y en producción.
-- Estado del carrito centralizado en `App.jsx` y persistido en `localStorage`, para que sobreviva a recargas; el contador del Navbar se calcula a partir del carrito.
+- Estado global con Context API: `CartContext` centraliza el carrito y lo persiste en `localStorage` (el contador del Navbar se calcula a partir de él) y `AuthContext` centraliza la sesión y el JWT.
 - Las pantallas manejan los estados de carga y de error, y el detalle contempla el caso de producto inexistente.
 - El alta y la edición comparten un mismo formulario controlado, con validación en el cliente y mensajes de error por campo; la página que lo usa resuelve el `POST` o el `PUT` y navega al panel con `useNavigate`.
 - La baja se confirma en un diálogo accesible antes del `DELETE`, y al terminar se vuelve a pedir el listado para reflejar el cambio sin recargar la página.
 - El panel de administración usa las variables de color y las tipografías del manual de marca (siena tostado, verde salvia, alabastro cálido, vara de oro y rosa polvoriento; Inter y Playfair Display).
+- Las rutas protegidas se resuelven con `ProtectedRoute`, que distingue entre "verificando sesión", "sin sesión" y "logueado" para no mostrar contenidos privados por error.
 
 ## 👥 Integrantes del Equipo
 

@@ -1,11 +1,20 @@
 import { useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext.jsx'
 
 const navLinkClass = ({ isActive }) => `nav__link${isActive ? ' nav__link--active' : ''}`
 
 function Navbar({ cartCount, onCartClick, toast, onViewCart }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const { autenticado, usuario, logout } = useAuth()
+  const navigate = useNavigate()
   const closeMenu = () => setMenuOpen(false)
+
+  const handleLogout = () => {
+    logout()
+    closeMenu()
+    navigate('/')
+  }
 
   return (
     <header className="site-header">
@@ -13,11 +22,11 @@ function Navbar({ cartCount, onCartClick, toast, onViewCart }) {
         <Link className="logo" to="/" onClick={closeMenu}>
           <img src="/img/logo.svg" alt="Logotipo de Mueblería Hermanos Jota" />
         </Link>
-        <button 
-          type="button" 
-          className="nav-toggle" 
-          aria-label="Abrir menú" 
-          aria-expanded={menuOpen} 
+        <button
+          type="button"
+          className="nav-toggle"
+          aria-label="Abrir menú"
+          aria-expanded={menuOpen}
           onClick={() => setMenuOpen((isOpen) => !isOpen)}
         >
           <span className="nav-toggle__bar" />
@@ -38,6 +47,35 @@ function Navbar({ cartCount, onCartClick, toast, onViewCart }) {
             <li className="nav__item">
               <NavLink to="/admin" className={navLinkClass} onClick={closeMenu}>Gestión de stock</NavLink>
             </li>
+
+            {autenticado ? (
+              <>
+                <li className="nav__item">
+                  <NavLink to="/perfil" className={navLinkClass} onClick={closeMenu}>
+                    Hola, {usuario?.nombre?.split(' ')[0] || 'Mi cuenta'}
+                  </NavLink>
+                </li>
+                <li className="nav__item">
+                  <NavLink to="/mis-pedidos" className={navLinkClass} onClick={closeMenu}>
+                    Mis pedidos
+                  </NavLink>
+                </li>
+                <li className="nav__item">
+                  <button type="button" className="nav__link nav__link--button" onClick={handleLogout}>
+                    Cerrar sesión
+                  </button>
+                </li>
+              </>
+            ) : (
+              <>
+                <li className="nav__item">
+                  <NavLink to="/login" className={navLinkClass} onClick={closeMenu}>Ingresar</NavLink>
+                </li>
+                <li className="nav__item">
+                  <NavLink to="/registro" className={navLinkClass} onClick={closeMenu}>Registro</NavLink>
+                </li>
+              </>
+            )}
           </ul>
         </nav>
         <div className="cart-wrapper">
