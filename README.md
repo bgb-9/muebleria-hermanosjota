@@ -79,6 +79,7 @@ Para trabajar en local hay que correr el backend y el frontend a la vez, en dos 
 |----------|-------------|
 | `MONGODB_URI` | Cadena de conexión a MongoDB Atlas (obligatoria) |
 | `PORT` | Puerto del servidor (opcional, por defecto 3001; Render lo define solo) |
+| `JWT_SECRET` | Clave secreta para firmar y validar tokens JWT (**obligatoria**: si no está definida, el servidor se detiene al arrancar) |
 
 ### Frontend (React + Vite)
 
@@ -125,21 +126,20 @@ Para trabajar en local hay que correr el backend y el frontend a la vez, en dos 
 
 **Modelo `Product`:** `nombre` (String, requerido), `descripcion` (String), `precio` (Number, requerido), `stock` (Number), `imageUrl` (String).
 
-### Contrato de autenticación y pedidos
+### Autenticación y pedidos (`/api/auth` y `/api/pedidos`)
 
-> El frontend ya consume estos endpoints. Son el contrato que debe completar la persona a cargo del backend; si se cambia una ruta o el nombre de un campo, hay que actualizar `client/src/api/api.js`.
+> La autenticación JWT y los pedidos ya están implementados y desplegados en la API. Si necesitás levantar el backend en local y aún no tenés tu `backend/.env`, pedí por privado `MONGODB_URI` y `JWT_SECRET`.
 
-| Método | Ruta | Body | Respuesta esperada |
-|--------|------|------|--------------------|
-| POST | `/api/auth/registro` | `{ nombre, email, password }` | `201` con `{ token, usuario: { _id, nombre, email } }` |
-| POST | `/api/auth/login` | `{ email, password }` | `200` con `{ token, usuario: { _id, nombre, email } }` |
-| GET | `/api/auth/perfil` | — (requiere `Authorization`) | `200` con el usuario, o `{ usuario: {...} }` |
-| POST | `/api/pedidos` | `{ items: [{ producto, nombre, precio, cantidad }], total }` (requiere `Authorization`) | `201` con el pedido creado |
-| GET | `/api/pedidos/mis-pedidos` | — (requiere `Authorization`) | `200` con un array de pedidos o `{ pedidos: [...] }` |
+| Método | Ruta | Body / Auth | Respuesta |
+|--------|------|-------------|-----------|
+| POST | `/api/auth/registro` | `{ nombre, email, password }` | Crea el usuario y devuelve `{ token, user }` |
+| POST | `/api/auth/login` | `{ email, password }` | Autentica y devuelve `{ token, user }` |
+| GET | `/api/auth/me` | Requiere `Authorization: Bearer <token>` | Devuelve los datos del usuario autenticado |
+| POST | `/api/pedidos` | `{ items: [{ productoId, cantidad }] }` (requiere `Authorization`) | Crea el pedido asociado al usuario y calcula el total en el servidor |
+| GET | `/api/pedidos/mis-pedidos` | Requiere `Authorization: Bearer <token>` | Devuelve los pedidos del usuario autenticado |
 
+- **Panel de administración / productos:** por el momento las rutas de escritura de productos no exigen sesión ni rol de administrador para no interferir con el flujo actual del panel. Coordinar con el equipo antes de restringirlas con `role: "admin"`.
 - Las rutas privadas envían el header `Authorization: Bearer <token>`; el token se guarda en `localStorage` bajo `hermanos-jota-token`.
-- El frontend acepta `token`, `accessToken` o `jwt` como nombre del campo del token, y `usuario`, `user` o `data.usuario` para el usuario.
-- Los errores se leen de `error`, `mensaje` o `message`. Un `401`/`403` al verificar el perfil cierra la sesión local.
 - El backend debe responder con CORS habilitado para el dominio de Vercel.
 
 ## 🧭 Rutas del Frontend
@@ -189,10 +189,10 @@ Disponible en `http://localhost:3000/admin` (en producción, sobre la URL de Ver
 
 ## ✅ Verificación de integración (tareas compartidas)
 
-- [ ] Registro y login contra el backend de producción.
+- [x] Registro y login contra el backend de producción.
 - [ ] Recarga de la página con sesión activa y cierre de sesión.
 - [ ] Acceso a `/perfil` y `/mis-pedidos` sin sesión (debe redirigir a `/login`) y con sesión.
-- [ ] Compra autenticada: pedido creado y carrito vaciado.
+- [x] Compra autenticada: pedido creado y carrito vaciado.
 - [ ] Corrección de errores de integración y revisión final del README y los links de despliegue.
 
 ## 🧩 Decisiones técnicas
