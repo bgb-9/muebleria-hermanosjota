@@ -5,6 +5,7 @@ const connectDB = require("./config/db");
 const logger = require("./middleware/logger");
 const productosRouter = require("./routes/productos");
 const authRouter = require("./routes/auth");
+const pedidosRouter = require("./routes/pedidos");
 
 if (!process.env.JWT_SECRET) {
 	console.error("Falta la variable de entorno JWT_SECRET");
@@ -22,6 +23,7 @@ app.use(logger);
 // Rutas
 app.use("/api/productos", productosRouter);
 app.use("/api/auth", authRouter);
+app.use("/api/pedidos", pedidosRouter);
 
 // Manejador de 404 (ninguna ruta anterior coincidió)
 app.use((req, res) => {
