@@ -26,7 +26,9 @@ function Perfil() {
           <div className="perfil-card__datos">
             <h2 className="perfil-card__nombre">{nombre}</h2>
             <p className="perfil-card__email">{email}</p>
-            {usuario?.rol && <p className="perfil-card__rol">Rol: {usuario.rol}</p>}
+            {(usuario?.role || usuario?.rol) && (
+              <p className="perfil-card__rol">Rol: {usuario.role ?? usuario.rol}</p>
+            )}
           </div>
         </div>
 

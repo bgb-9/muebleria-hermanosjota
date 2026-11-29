@@ -20,7 +20,7 @@ const leerSesionGuardada = () => {
   }
 }
 
-// El backend puede responder { token, usuario }, { token, user } o sólo { token }
+// El backend responde { token, user }; se aceptan alias por compatibilidad.
 const extraerSesion = (respuesta, datosEnviados = {}) => {
   const token = respuesta?.token ?? respuesta?.accessToken ?? respuesta?.jwt
   if (!token) throw new Error('El servidor no devolvió un token de acceso.')
@@ -49,8 +49,8 @@ export function AuthProvider({ children }) {
     setUsuario(null)
   }, [])
 
-  // Al recargar, corroboramos la sesión. Si el endpoint aún no existe en el
-  // backend (404/500), conservamos la sesión almacenada localmente.
+  // Al recargar, corroboramos la sesión con GET /api/auth/me. Si el endpoint
+  // falla por 404/500 conservamos la sesión local; un 401/403 la cierra.
   useEffect(() => {
     if (!token) {
       setVerificando(false)

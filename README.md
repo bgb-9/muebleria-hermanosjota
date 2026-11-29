@@ -58,6 +58,7 @@ Para trabajar en local hay que correr el backend y el frontend a la vez, en dos 
    ```
    PORT=3001
    MONGODB_URI=mongodb+srv://USUARIO:PASSWORD@TU_CLUSTER.mongodb.net/muebleria?retryWrites=true&w=majority
+   JWT_SECRET=clave_secreta_para_firmar_los_tokens
    ```
    Reemplazar `USUARIO`, `PASSWORD` y `TU_CLUSTER` por los datos propios de MongoDB Atlas. El archivo `.env` está en `.gitignore` y nunca debe subirse al repositorio.
 
@@ -110,7 +111,7 @@ Para trabajar en local hay que correr el backend y el frontend a la vez, en dos 
 
 ## ☁️ Despliegue
 
-- **Backend en Render:** servicio web con *Root Directory* `backend`, comando de build `npm install` y de inicio `npm start`. Se carga la variable `MONGODB_URI` en el panel de Render. En MongoDB Atlas, el acceso de red permite conexiones desde cualquier IP (`0.0.0.0/0`) para que Render pueda conectarse.
+- **Backend en Render:** servicio web con *Root Directory* `backend`, comando de build `npm install` y de inicio `npm start`. Se cargan las variables `MONGODB_URI` y `JWT_SECRET` en el panel de Render (sin `JWT_SECRET` el servidor no arranca). En MongoDB Atlas, el acceso de red permite conexiones desde cualquier IP (`0.0.0.0/0`) para que Render pueda conectarse.
 - **Frontend en Vercel:** proyecto con *Root Directory* `client` y preset Vite. Se carga la variable `VITE_API_URL` con la URL del backend. El archivo `client/vercel.json` redirige todas las rutas a `index.html`, para que recargar en una ruta como `/productos/:id` o `/mis-pedidos` no devuelva 404.
 - **URL pública del sitio:** https://muebleria-hermanosjota-olive.vercel.app/ — cada push a `main` dispara un nuevo despliegue. Si se cambia `VITE_API_URL` en Vercel hay que redesplegar para que el valor se incorpore al bundle.
 
@@ -140,7 +141,9 @@ Para trabajar en local hay que correr el backend y el frontend a la vez, en dos 
 
 - **Panel de administración / productos:** por el momento las rutas de escritura de productos no exigen sesión ni rol de administrador para no interferir con el flujo actual del panel. Coordinar con el equipo antes de restringirlas con `role: "admin"`.
 - Las rutas privadas envían el header `Authorization: Bearer <token>`; el token se guarda en `localStorage` bajo `hermanos-jota-token`.
-- El backend debe responder con CORS habilitado para el dominio de Vercel.
+- El frontend consume exactamente este contrato: recupera la sesión con `GET /api/auth/me` y crea pedidos con `{ items: [{ productoId, cantidad }] }`. El nombre, el precio y el total de cada pedido los calcula el servidor desde la base de datos, no el cliente.
+- Si el token vence al finalizar la compra, se cierra la sesión y se pide ingresar nuevamente.
+- El backend responde con CORS habilitado (`Access-Control-Allow-Origin: *`), verificado en producción.
 
 ## 🧭 Rutas del Frontend
 
@@ -190,10 +193,13 @@ Disponible en `http://localhost:3000/admin` (en producción, sobre la URL de Ver
 ## ✅ Verificación de integración (tareas compartidas)
 
 - [x] Registro y login contra el backend de producción.
-- [ ] Recarga de la página con sesión activa y cierre de sesión.
-- [ ] Acceso a `/perfil` y `/mis-pedidos` sin sesión (debe redirigir a `/login`) y con sesión.
-- [x] Compra autenticada: pedido creado y carrito vaciado.
-- [ ] Corrección de errores de integración y revisión final del README y los links de despliegue.
+- [x] Recarga de la página con sesión activa y cierre de sesión.
+- [x] Acceso a `/perfil` y `/mis-pedidos` sin sesión (redirige a `/login`) y con sesión.
+- [x] Compra autenticada: pedido creado con `productoId`, total calculado en el servidor y carrito vaciado.
+- [x] Corrección de errores de integración y revisión final del README y los links de despliegue.
+- [ ] Coordinar con el equipo antes de exigir sesión y `role: "admin"` en las rutas de escritura de productos: el panel actual no envía token.
+
+> Los flujos de frontend se probaron contra una API local que replica el contrato desplegado; en producción se verificaron los endpoints y el CORS con consultas de lectura y credenciales inválidas, sin crear datos de prueba.
 
 ## 🧩 Decisiones técnicas
 

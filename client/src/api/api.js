@@ -77,7 +77,15 @@ export const iniciarSesion = async (datos) => {
   }
 }
 
-export const getPerfil = (token) => request('/api/auth/perfil', {}, token)
+// El backend expone /me; se conserva /perfil como fallback por compatibilidad.
+export const getPerfil = async (token) => {
+  try {
+    return await request('/api/auth/me', {}, token)
+  } catch (error) {
+    if (error.status === 404) return request('/api/auth/perfil', {}, token)
+    throw error
+  }
+}
 
 // ---------- Pedidos ----------
 

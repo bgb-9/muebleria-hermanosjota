@@ -15,7 +15,7 @@ const leerCarrito = () => {
 }
 
 export function CartProvider({ children }) {
-  const { token } = useAuth()
+  const { token, logout } = useAuth()
   const [carrito, setCarrito] = useState(leerCarrito)
   const [toast, setToast] = useState(null)
   const [procesandoCompra, setProcesandoCompra] = useState(false)
@@ -83,26 +83,29 @@ export function CartProvider({ children }) {
     setUltimoPedido(null)
 
     try {
+      // El backend valida los ids y calcula nombres, precios y total desde la DB.
       const pedido = await crearPedido({
-        items: carrito.map(({ _id, nombre, precio, cantidad }) => ({
-          producto: _id,
-          nombre,
-          precio,
+        items: carrito.map(({ _id, cantidad }) => ({
+          productoId: _id,
           cantidad
-        })),
-        total
+        }))
       }, token)
 
       setUltimoPedido(pedido)
       setCarrito([])
       return pedido
     } catch (error) {
-      setErrorCompra(error.message || 'No se pudo finalizar la compra.')
+      if (error.status === 401) {
+        logout()
+        setErrorCompra('Tu sesión venció. Ingresá nuevamente para comprar.')
+      } else {
+        setErrorCompra(error.message || 'No se pudo finalizar la compra.')
+      }
       throw error
     } finally {
       setProcesandoCompra(false)
     }
-  }, [carrito, token, total])
+  }, [carrito, token, logout])
 
   const valor = useMemo(() => ({
     carrito,
